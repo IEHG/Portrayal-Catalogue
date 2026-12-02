@@ -3,7 +3,14 @@
 function PipelineSubmarineOnLand(feature, featurePortrayal, contextParameters)
 	local viewingGroup
 
-	if feature.PrimitiveType == PrimitiveType.Curve then
+	if feature.PrimitiveType == PrimitiveType.Point then
+		if contextParameters.RadarOverlay then
+			featurePortrayal:AddInstructions('ViewingGroup:34070;DrawingPriority:21;DisplayPlane:OverRadar')
+		else
+			featurePortrayal:AddInstructions('ViewingGroup:34070;DrawingPriority:21;DisplayPlane:UnderRadar')
+		end
+		featurePortrayal:AddInstructions('PointInstruction:POSGEN04')
+	elseif feature.PrimitiveType == PrimitiveType.Curve then
 		if contains(3, feature.product) then
 			viewingGroup = 34070
 			if contextParameters.RadarOverlay then
