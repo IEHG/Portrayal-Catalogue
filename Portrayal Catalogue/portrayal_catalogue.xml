@@ -783,6 +783,38 @@
          <fileFormat>SVG</fileFormat>
       </symbol>
       
+      
+      <symbol id="BOTIND01">
+         <description>
+            <name>BOTIND01</name>
+            <description>Bottom indicator (rectangle)</description>
+            <language>eng</language>
+         </description>
+         <fileName>BOTIND01.svg</fileName>
+         <fileType>Symbol</fileType>
+         <fileFormat>SVG</fileFormat>
+      </symbol>      
+      <symbol id="BOTIND02">
+         <description>
+            <name>BOTIND02</name>
+            <description>Bottom indicator (rectangle + additional panel or portrait)</description>
+            <language>eng</language>
+         </description>
+         <fileName>BOTIND02.svg</fileName>
+         <fileType>Symbol</fileType>
+         <fileFormat>SVG</fileFormat>
+      </symbol>   
+      <symbol id="BOTIND03">
+         <description>
+            <name>BOTIND03</name>
+            <description>Bottom indicator (portrait + additional panel)</description>
+            <language>eng</language>
+         </description>
+         <fileName>BOTIND03.svg</fileName>
+         <fileType>Symbol</fileType>
+         <fileFormat>SVG</fileFormat>
+      </symbol>
+	   
       <symbol id="BOYBAR01">
          <description>
             <name>BOYBAR01</name>
