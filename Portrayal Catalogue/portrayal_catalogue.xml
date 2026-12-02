@@ -782,9 +782,8 @@
          <fileType>Symbol</fileType>
          <fileFormat>SVG</fileFormat>
       </symbol>
-      
-      
-      <symbol id="BOTIND01">
+	   
+	   <symbol id="BOTIND01">
          <description>
             <name>BOTIND01</name>
             <description>Bottom indicator (rectangle)</description>
@@ -797,7 +796,7 @@
       <symbol id="BOTIND02">
          <description>
             <name>BOTIND02</name>
-            <description>Bottom indicator (rectangle + additional panel or portrait)</description>
+            <description>Bottom indicator (portrait)</description>
             <language>eng</language>
          </description>
          <fileName>BOTIND02.svg</fileName>
@@ -814,6 +813,16 @@
          <fileType>Symbol</fileType>
          <fileFormat>SVG</fileFormat>
       </symbol>
+      <symbol id="BOTIND04">
+         <description>
+            <name>BOTIND04</name>
+            <description>Bottom indicator (rectangle + additional panel)</description>
+            <language>eng</language>
+         </description>
+         <fileName>BOTIND04.svg</fileName>
+         <fileType>Symbol</fileType>
+         <fileFormat>SVG</fileFormat>
+      </symbol>   
 	   
       <symbol id="BOYBAR01">
          <description>
