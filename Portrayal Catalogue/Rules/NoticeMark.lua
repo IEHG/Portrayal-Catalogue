@@ -49,8 +49,93 @@ local function GetVisualLength(text)
     return len
 end
 
+local function GetOrientationValue(orientation)
+    if orientation == nil then
+        return 0
+    end
+
+    if type(orientation) == 'table'
+        or type(orientation) == 'userdata' then
+
+        return tonumber(orientation.Value) or 0
+    end
+
+    return tonumber(orientation) or 0
+end
+
+local function NormalizeAngle(orientation)
+    if orientation == nil then
+        return 0
+    end
+
+    -- Complex attribute, bijvoorbeeld orientation.Value
+    if type(orientation) == "table" or type(orientation) == "userdata" then
+        return tonumber(orientation.Value) or 0
+    end
+
+    -- Gewone numerieke waarde
+    return tonumber(orientation) or 0
+end
+local function RotateLocalOffset(cx, cy, orientationAngle)
+
+    -- GeographicCRS wordt door de renderer ten opzichte van
+    -- de gedraaide kaart naar het scherm getransformeerd.
+    --
+    -- LocalOffset staat al in het scherm-/portrayalstelsel.
+    -- Daarom moet de kaartrotatie hier worden afgetrokken.
+    --local screenRotation = orientationAngle - mapRotation
+
+    local radians = math.rad(orientationAngle)
+
+    -- cx = rechts in het ongeroteerde symbool
+    -- cy = boven in het ongeroteerde symbool
+    local x =
+        cx * math.cos(radians) +
+        cy * math.sin(radians)
+
+    local y =
+        -cx * math.sin(radians) +
+        cy * math.cos(radians)
+
+    return x, y
+end
+
+local function drawBottomIndicator(featurePortrayal, baseX, baseY, cx, cy, orientation)
+     -----------------------------------------------------------
+        -- Draai het tekstpivot naar schermcoördinaten
+        -----------------------------------------------------------
+        local radians = math.rad(90 - orientation)
+        local length = math.sqrt((cx * cx) + (cy * cy))
+
+        if (cy<0) then length = -length end 
+
+        local lineLength = 2.0 * -length
+
+        local x = baseX + ( -lineLength * math.cos(radians)) 
+        local y = baseY + ( -lineLength * math.sin(radians)) 
+
+        -----------------------------------------------------------
+        -- Plaats de tekst
+        -----------------------------------------------------------
+        local direction = (orientation + 180) % 360
+        -- Maak de ray van pivot naar offset
+        --featurePortrayal:AddInstructions('AugmentedRay:GeographicCRS,' .. tostring(direction) .. ',LocalCRS,' .. tostring(lineLength))
+        --featurePortrayal:SimpleLineStyle('solid', 0.16, 'CHBLK')
+        --featurePortrayal:AddInstructions('DrawingPriority:24;' .. 'LineInstruction:_simple_')
+            
+            
+        --featurePortrayal:AddInstructions('LinePlacement:Relative,1')
+
+        --featurePortrayal:AddInstructions('ClearGeometry')
+       
+        return length, direction
+end
+
 -- BELANGRIJK: baseX, baseY = fanned-out positie (of 0,0 bij niet-uitgevouwen)
-local function SetTextInRectangle(featurePortrayal, text, baseX, baseY, cx, cy, width, color, align)
+local function SetTextInRectangle(featurePortrayal, text, baseX, baseY, cx, cy, width, color, align, orientation)
+    local rotation
+    local multiplifier
+    
     if not text or text == "" then return end
     
     text = EncodeString(text, '%s')
@@ -64,25 +149,63 @@ local function SetTextInRectangle(featurePortrayal, text, baseX, baseY, cx, cy, 
         fontSizePt = 5
     end
 
-    local x = baseX + cx
-    local y = baseY + cy
+   
+    local orientationAngle = GetOrientationValue(orientation)    
+   
+    if orientation then
+        featurePortrayal:AddInstructions('Rotation:GeographicCRS,' .. tostring(90 + orientation.Value))
+        -----------------------------------------------------------
+        -- Draai het tekstpivot naar schermcoördinaten
+        -----------------------------------------------------------
+        local length, direction = drawBottomIndicator(featurePortrayal, baseX, baseY, cx, cy, orientationAngle)
 
-    featurePortrayal:AddInstructions(
-        'DrawingPriority:26;' ..
-        'LocalOffset:' .. x .. ',' .. y ..
-        ';TextAlignHorizontal:' .. align ..
-        ';TextAlignVertical:Center' ..
-        ';FontWeight:Bold' ..
-        ';FontSize:' .. fontSizePt ..
-        ';FontColor:' .. color
-    )
-    featurePortrayal:AddTextInstruction(text, 29, 24, 21020)
+        featurePortrayal:AddInstructions('AugmentedRay:GeographicCRS,' .. tostring(direction) ..',LocalCRS, ' .. -length)
+        featurePortrayal:AddInstructions('LinePlacement:Relative,1')
+
+        featurePortrayal:AddInstructions(
+            'DrawingPriority:26;' ..
+            'TextAlignHorizontal:' .. align .. ';' ..
+            'TextAlignVertical:Center;' ..
+            'FontWeight:Bold;' ..
+            'FontSize:' .. tostring(fontSizePt) .. ';' ..
+            'FontColor:' .. color
+        )
+        
+        featurePortrayal:AddTextInstruction(text, 29, 24, 21020)
+        featurePortrayal:AddInstructions('ClearGeometry')
+        featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
+        featurePortrayal:AddInstructions('LocalOffset:0,0')
+    else
+        local radians = math.rad(90 - orientationAngle)
+        local length = math.sqrt((cx * cx) + (cy * cy))
+
+        if (cy<0) then length = -length end 
+        
+        local x = baseX + ( length * math.cos(radians)) 
+        local y = baseY + ( length * math.sin(radians)) 
+
+        -----------------------------------------------------------
+        -- Plaats de tekst
+        -----------------------------------------------------------        
+        featurePortrayal:AddInstructions(
+            'DrawingPriority:26;' ..
+            'LocalOffset:' ..
+            tostring(x) .. ',' ..
+            tostring(y) .. ';' ..
+            'TextAlignHorizontal:' .. align .. ';' ..
+            'TextAlignVertical:Center;' ..
+            'FontWeight:Bold;' ..
+            'FontSize:' .. tostring(fontSizePt) .. ';' ..
+            'FontColor:' .. color
+        )
+        featurePortrayal:AddTextInstruction(text, 29, 24, 21020)
+        featurePortrayal:AddInstructions('LocalOffset:0,0')
+    end     
 end
 
 ---------------------------------------------------------------
 -- Additional marks
 ---------------------------------------------------------------
-
 local ADD_MARK_SYMBOLS = {
     [0] = { [1]="ADDMRK06", [2]="ADDMRK05", [3]="ADDMRK01", [4]="ADDMRK02", [5]="ADDMRK09" },
     [1] = { [1]="ADDMRK04", [2]="ADDMRK03", [3]="ADDMRK01", [4]="ADDMRK02", [5]="ADDMRK10" },
@@ -93,26 +216,44 @@ local ADD_MARK_SYMBOLS = {
 local function DrawAdditionalMark(feature, featurePortrayal, text, idx, type, baseX, baseY)
     local code = feature.additionalMark[idx]
     local symbol = ADD_MARK_SYMBOLS[type] and ADD_MARK_SYMBOLS[type][code]
+    local symbolBottomIndicator = "BOTIND01"
+
     if not symbol then return end
 
+    if feature.orientationValue then
+        featurePortrayal:AddInstructions('Rotation:GeographicCRS,' .. tostring(feature.orientationValue.Value) .. '') 
+    end 
     featurePortrayal:AddInstructions(
         'DrawingPriority:24;LocalOffset:' .. baseX .. ',' .. baseY .. ';PointInstruction:' .. symbol
     )
+    featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
+    
 
     if text and text ~= '' then
         if type == 0 or type == 2 then
             if code == 1 then
-                SetTextInRectangle(featurePortrayal, text, baseX, baseY, 0, 4.66, 7, 'CHBLK', 'Center')
+                symbolBottomIndicator = "BOTIND01"
+                SetTextInRectangle(featurePortrayal, text, baseX, baseY, 0, 4.66, 7, 'CHBLK', 'Center', feature.orientationValue)
             elseif code == 2 then
-                SetTextInRectangle(featurePortrayal, text, baseX, baseY, 0, -4.66, 7, 'CHBLK', 'Center')
+                symbolBottomIndicator = "BOTIND02"
+                SetTextInRectangle(featurePortrayal, text, baseX, baseY, 0, -4.66, 7, 'CHBLK', 'Center', feature.orientationValue)
             end
         else
             if code == 1 then
-                SetTextInRectangle(featurePortrayal, text, baseX, baseY, 0, 6.26, 7, 'CHBLK', 'Center')
+                symbolBottomIndicator = "BOTIND03"
+                SetTextInRectangle(featurePortrayal, text, baseX, baseY, 0, 6.26, 7, 'CHBLK', 'Center', feature.orientationValue)
             elseif code == 2 then
-                SetTextInRectangle(featurePortrayal, text, baseX, baseY, 0, -6.26, 7, 'CHBLK', 'Center')
+                symbolBottomIndicator = "BOTIND02"
+                SetTextInRectangle(featurePortrayal, text, baseX, baseY, 0, -6.26, 7, 'CHBLK', 'Center', feature.orientationValue)
             end
         end
+
+        
+        if feature.orientationValue then
+            featurePortrayal:AddInstructions('Rotation:GeographicCRS,' .. tostring(feature.orientationValue.Value) .. '') 
+            featurePortrayal:AddInstructions('DrawingPriority:25;LocalOffset:' .. baseX .. ',' .. baseY .. ';PointInstruction:' .. symbolBottomIndicator)
+        end 
+
     end
 end
 
@@ -137,7 +278,7 @@ local function DrawAdditionalInformation(feature, featurePortrayal, text, type, 
                 end
 
                 DrawAdditionalMark(feature, featurePortrayal, extra, i, type, baseX, baseY)
-                SetTextInRectangle(featurePortrayal, main, baseX, baseY, cx, cy, width, color, align)
+                SetTextInRectangle(featurePortrayal, main, baseX, baseY, cx, cy, width, color, align, feature.orientationValue)
             else
                 local t = text
                 if t == '' and infoText ~= '' then
@@ -153,18 +294,18 @@ local function DrawAdditionalInformation(feature, featurePortrayal, text, type, 
         if feature.categoryOfNoticeMark == 119 then
             local t = infoText ~= '' and infoText or text
             t = ToRoman(tonumber(t)) or t
-            SetTextInRectangle(featurePortrayal, t, baseX, baseY, 0.0, -0.3, 5.8, 'AZUBL', 'Center')
+            SetTextInRectangle(featurePortrayal, t, baseX, baseY, 0.0, -0.3, 5.8, 'AZUBL', 'Center', feature.orientationValue)
         elseif feature.categoryOfNoticeMark == 121 then
             local t = infoText ~= '' and infoText or text
             local values = SplitComma(t)
             local t1 = ToRoman(tonumber(values[1])) or values[1]
             local t2 = ToRoman(tonumber(values[2])) or values[2]
             if t1 == 'I' then t1 = ' ' .. t1 .. ' ' end
-            SetTextInRectangle(featurePortrayal, t1, baseX, baseY, 0.0, 1.51, 2.5, 'AZUBL', 'Center')
-            SetTextInRectangle(featurePortrayal, t2, baseX, baseY, 0.0, -1.51, 2.5, 'AZUBL', 'Center')
+            SetTextInRectangle(featurePortrayal, t1, baseX, baseY, 0.0, 1.51, 2.5, 'AZUBL', 'Center', feature.orientationValue)
+            SetTextInRectangle(featurePortrayal, t2, baseX, baseY, 0.0, -1.51, 2.5, 'AZUBL', 'Center', feature.orientationValue)
         else
             local t = infoText ~= '' and infoText or text
-            SetTextInRectangle(featurePortrayal, t, baseX, baseY, cx, cy, width, color, align)
+            SetTextInRectangle(featurePortrayal, t, baseX, baseY, cx, cy, width, color, align, feature.orientationValue)
         end
     end
     return 1
@@ -360,10 +501,17 @@ local function DrawNoticeMark(feature, featurePortrayal, contextParameters, base
     -- Symbool altijd op baseX, baseY
     featurePortrayal:AddInstructions('LocalOffset:' .. baseX .. ',' .. baseY)
 
+    if feature.orientationValue then
+        featurePortrayal:AddInstructions('Rotation:GeographicCRS,' .. tostring(feature.orientationValue) .. '')
+    end 
+
     if contextParameters.SimplifiedSymbols then
         local simple = { [1]="NOTMRK01", [2]="NOTMRK02", [3]="NOTMRK02", [4]="NOTMRK03", [5]="NOTMRK03" }
         local sym = simple[feature.functionOfNoticeMark]
-        if sym then featurePortrayal:AddInstructions('PointInstruction:' .. sym) end
+        if sym then 
+            featurePortrayal:AddInstructions('PointInstruction:' .. sym) 
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
+        end
         return viewingGroup
     end
 
@@ -373,8 +521,10 @@ local function DrawNoticeMark(feature, featurePortrayal, contextParameters, base
         local symbol = entry and entry[1]
         if symbol then
             featurePortrayal:AddInstructions('DrawingPriority:24;PointInstruction:' .. symbol)
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         else
             featurePortrayal:AddInstructions('PointInstruction:NOTMRK02')
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         end
     end
 
@@ -394,8 +544,10 @@ local function DrawNoticeMark(feature, featurePortrayal, contextParameters, base
                 end
             end
             featurePortrayal:AddInstructions('DrawingPriority:24;PointInstruction:' .. symbol)
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         else
             featurePortrayal:AddInstructions('PointInstruction:NOTMRK02')
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         end
 
         if feature.information and feature.information[1] and feature.information[1].text then
@@ -460,8 +612,10 @@ local function DrawNoticeMark(feature, featurePortrayal, contextParameters, base
 
         if symbol then
             featurePortrayal:AddInstructions('DrawingPriority:24;PointInstruction:' .. symbol)
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         else
             featurePortrayal:AddInstructions('PointInstruction:NOTMRK02')
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         end
 
         if cat == 39 then
@@ -477,7 +631,7 @@ local function DrawNoticeMark(feature, featurePortrayal, contextParameters, base
     if system == 13 then
         local entry = CATEGORY_SYMBOLS_BRAZILIAN_13[cat]
         local symbol = entry and entry[1]
-        local size   = entry and entry[2] or 0
+        --local size   = entry and entry[2] or 0
 
         if symbol then
             if cat == 8 or cat == 39 or cat == 103 or cat == 104 or cat == 105 or
@@ -490,8 +644,10 @@ local function DrawNoticeMark(feature, featurePortrayal, contextParameters, base
                 if feature.bankOfTheWaterway == 2 then symbol = symbol .. 'R' end
             end
             featurePortrayal:AddInstructions('DrawingPriority:24;PointInstruction:' .. symbol)
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         else
             featurePortrayal:AddInstructions('PointInstruction:NOTMRK02')
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         end
 
         if cat == 39 then
@@ -507,16 +663,25 @@ local function DrawNoticeMark(feature, featurePortrayal, contextParameters, base
     if system == 15 then
         local entry = CATEGORY_SYMBOLS_BRAZILIAN_15[cat]
         local symbol = entry and entry[1]
-        local size   = entry and entry[2] or 0
+        --local size   = entry and entry[2] or 0
 
         if symbol then
             if feature.bankOfTheWaterway == 1 then symbol = symbol .. 'R' end
             if feature.bankOfTheWaterway == 2 then symbol = symbol .. 'G' end
             featurePortrayal:AddInstructions('DrawingPriority:24;PointInstruction:' .. symbol)
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         else
             featurePortrayal:AddInstructions('PointInstruction:NOTMRK02')
+            featurePortrayal:AddInstructions('Rotation:PortrayalCRS,0')
         end
     end
+
+    
+        if feature.orientationValue then
+            --featurePortrayal:AddInstructions('Rotation:GeographicCRS,' .. tostring(feature.orientationValue.Value) .. '') 
+            --featurePortrayal:AddInstructions('DrawingPriority:25;LocalOffset:' .. baseX .. ',' .. baseY .. ';PointInstruction:BOTIND01')
+        end 
+
 
     return viewingGroup
 end
